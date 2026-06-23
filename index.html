@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>色彩理論クイズ カラーホイール</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: 'Hiragino Sans', 'Meiryo', sans-serif; }
+  #wheel-svg { display: block; margin: auto; cursor: pointer; }
+  .color-slice { transition: opacity 0.2s; }
+  .color-slice:hover { opacity: 0.85; }
+  .option-btn.correct { background-color: #22c55e !important; color: white !important; border-color: #22c55e !important; }
+  .option-btn.wrong   { background-color: #ef4444 !important; color: white !important; border-color: #ef4444 !important; }
+  .option-btn:disabled { cursor: default; }
+  @keyframes pulse-ring { 0%{r:56px;opacity:1}100%{r:72px;opacity:0} }
+  .highlight-ring { animation: pulse-ring 0.8s ease-out; }
+</style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+
+<div id="app" class="max-w-2xl mx-auto p-4">
+
+  <header class="text-center py-5">
+    <h1 class="text-2xl font-bold text-pink-400 mb-1">色彩理論クイズ<br>カラーホイール</h1>
+    <p class="text-gray-400 text-sm">Johannes Itten 色相環・色彩調和 · インタラクティブ学習 + 10問クイズ</p>
+  </header>
+
+  <!-- タブ切り替え -->
+  <div class="flex gap-2 mb-4" role="tablist">
+    <button id="tab-explore" class="flex-1 py-2 rounded-lg font-medium text-sm transition-colors bg-pink-600 text-white" onclick="switchTab('explore')" role="tab" aria-selected="true">
+      探索モード
+    </button>
+    <button id="tab-quiz" class="flex-1 py-2 rounded-lg font-medium text-sm transition-colors bg-gray-800 text-gray-400" onclick="switchTab('quiz')" role="tab" aria-selected="false">
+      クイズモード
+    </button>
+  </div>
+
+  <!-- 探索モード -->
+  <div id="pane-explore" class="space-y-4">
+    <div class="bg-gray-900 rounded-2xl p-4">
+      <p class="text-xs text-gray-400 mb-3 text-center">色相環をクリックして色を選択 → 色彩調和を確認</p>
+      <svg id="wheel-svg" viewBox="-130 -130 260 260" width="280" height="280" aria-label="12色相環カラーホイール"></svg>
+      <div id="selected-info" class="mt-3 text-center hidden">
+        <div id="sel-swatch" class="inline-block w-10 h-10 rounded-full border-2 border-white mx-1"></div>
+        <p class="text-sm font-semibold mt-1" id="sel-name"></p>
+        <p class="text-xs text-gray-400" id="sel-angle"></p>
+      </div>
+    </div>
+
+    <!-- 調和タイプボタン -->
+    <div class="grid grid-cols-3 gap-2 text-xs" id="harmony-btns">
+      <button class="harmony-btn bg-gray-800 hover:bg-gray-700 text-gray-300 py-2 rounded-lg transition-colors" onclick="setHarmony('complementary')" aria-label="補色調和を表示">補色</button>
+      <button class="harmony-btn bg-gray-800 hover:bg-gray-700 text-gray-300 py-2 rounded-lg transition-colors" onclick="setHarmony('triadic')" aria-label="三角配色を表示">三角配色</button>
+      <button class="harmony-btn bg-gray-800 hover:bg-gray-700 text-gray-300 py-2 rounded-lg transition-colors" onclick="setHarmony('analogous')" aria-label="類似色調和を表示">類似色</button>
+      <button class="harmony-btn bg-gray-800 hover:bg-gray-700 text-gray-300 py-2 rounded-lg transition-colors" onclick="setHarmony('split-complementary')" aria-label="スプリット補色を表示">スプリット補色</button>
+      <button class="harmony-btn bg-gray-800 hover:bg-gray-700 text-gray-300 py-2 rounded-lg transition-colors" onclick="setHarmony('tetradic')" aria-label="四角配色を表示">四角配色</button>
+      <button class="harmony-btn bg-gray-800 hover:bg-gray-700 text-gray-300 py-2 rounded-lg transition-colors" onclick="setHarmony('none')" aria-label="ハイライト解除">解除</button>
+    </div>
+
+    <!-- 調和パレット -->
+    <div id="harmony-palette" class="hidden bg-gray-900 rounded-xl p-4">
+      <p class="text-xs text-gray-400 mb-2" id="harmony-label"></p>
+      <div id="palette-swatches" class="flex gap-3 justify-center flex-wrap"></div>
+    </div>
+
+    <!-- 色彩理論解説 -->
+    <div class="bg-gray-900 rounded-xl p-4 text-sm space-y-2">
+      <h3 class="font-semibold text-pink-300">ヨハネス・イッテンの色彩調和理論（公知）</h3>
+      <div class="space-y-1 text-xs text-gray-400">
+        <div><strong class="text-pink-200">補色:</strong> 色相環で正反対の色。最大コントラスト・活力あるデザインに</div>
+        <div><strong class="text-pink-200">三角配色:</strong> 正三角形の頂点の3色。バランスと活気を両立</div>
+        <div><strong class="text-pink-200">類似色:</strong> 隣接する2〜3色。調和感・統一感のある配色</div>
+        <div><strong class="text-pink-200">スプリット補色:</strong> 補色の両隣を使用。補色よりソフトなコントラスト</div>
+        <div><strong class="text-pink-200">四角配色:</strong> 正方形の頂点の4色。豊富な色使いが可能</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- クイズモード -->
+  <div id="pane-quiz" class="hidden space-y-4">
+    <!-- クイズスタート前 -->
+    <div id="quiz-start" class="text-center space-y-4">
+      <div id="quiz-record" class="hidden bg-gray-900 rounded-xl p-3 text-sm">
+        前回: <span id="quiz-best" class="text-pink-300 font-bold"></span>
+      </div>
+      <p class="text-gray-400 text-sm">色彩理論10問に挑戦！<br>カラーホイールで確認した知識を活かして</p>
+      <button class="bg-pink-600 hover:bg-pink-500 text-white font-bold py-3 px-8 rounded-full transition-colors" onclick="startQuiz()">
+        クイズ開始
+      </button>
+    </div>
+
+    <!-- クイズ中 -->
+    <div id="quiz-active" class="hidden space-y-4">
+      <div class="flex items-center justify-between bg-gray-900 rounded-xl p-3 text-sm">
+        <span class="text-gray-400">問 <span id="qz-num" class="text-white font-bold">1</span>/10</span>
+        <div class="flex gap-1" id="qz-dots"></div>
+        <span class="text-gray-400">スコア: <span id="qz-score" class="text-pink-300 font-bold">0</span></span>
+      </div>
+
+      <div class="bg-gray-900 rounded-2xl p-4">
+        <svg id="quiz-wheel" viewBox="-130 -130 260 260" width="240" height="240" class="block mx-auto" aria-label="クイズ用カラーホイール"></svg>
+        <p class="text-base font-semibold mt-3" id="qz-text"></p>
+      </div>
+
+      <div id="qz-options" class="grid grid-cols-2 gap-3" role="group" aria-label="選択肢"></div>
+
+      <div id="qz-exp" class="hidden bg-gray-900 border border-pink-700 rounded-xl p-4 text-sm">
+        <p class="font-bold mb-1" id="qz-verdict"></p>
+        <p class="text-gray-300" id="qz-detail"></p>
+      </div>
+      <button id="qz-next" class="hidden w-full bg-pink-600 hover:bg-pink-500 text-white font-bold py-3 rounded-xl transition-colors" onclick="nextQz()">
+        次へ →
+      </button>
+    </div>
+
+    <!-- 結果 -->
+    <div id="quiz-result" class="hidden text-center space-y-4">
+      <div class="bg-gray-900 rounded-2xl p-6">
+        <p class="text-gray-400">最終スコア</p>
+        <p class="text-6xl font-bold text-pink-400" id="qz-final"></p>
+        <p class="text-gray-400">/ 10問</p>
+        <div class="mt-3 bg-gray-700 rounded-full h-3">
+          <div id="qz-bar" class="bg-pink-500 h-3 rounded-full transition-all duration-700"></div>
+        </div>
+        <p class="text-sm text-gray-400 mt-2" id="qz-msg"></p>
+      </div>
+      <button class="bg-pink-600 hover:bg-pink-500 text-white font-bold py-3 px-8 rounded-full transition-colors" onclick="restartQuiz()">
+        もう一度
+      </button>
+      <button class="bg-gray-700 hover:bg-gray-600 text-gray-300 font-medium py-2 px-6 rounded-full text-sm transition-colors" onclick="switchTab('explore')">
+        探索モードで復習
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const STORAGE_KEY = 'app-factory-color-theory-quiz-wheel-v1';
+
+// ============================================================
+// 12色相環データ（Johannes Itten 色相環）
+// ============================================================
+const HUE12 = [
+  { name:'赤',        hue:0,   hex:'#FF0000', angle:0   },
+  { name:'赤橙',      hue:30,  hex:'#FF6600', angle:30  },
+  { name:'橙',        hue:60,  hex:'#FF9900', angle:60  },
+  { name:'黄橙',      hue:90,  hex:'#FFCC00', angle:90  },
+  { name:'黄',        hue:120, hex:'#FFFF00', angle:120 },
+  { name:'黄緑',      hue:150, hex:'#99CC00', angle:150 },
+  { name:'緑',        hue:180, hex:'#009900', angle:180 },
+  { name:'青緑',      hue:210, hex:'#006633', angle:210 },
+  { name:'青',        hue:240, hex:'#0066FF', angle:240 },
+  { name:'青紫',      hue:270, hex:'#3300CC', angle:270 },
+  { name:'紫',        hue:300, hex:'#9900CC', angle:300 },
+  { name:'赤紫',      hue:330, hex:'#CC0066', angle:330 },
+];
+
+function angleToXY(angle, r) {
+  const rad = (angle - 90) * Math.PI / 180;
+  return [r * Math.cos(rad), r * Math.sin(rad)];
+}
+
+function buildSlicePath(idx, total, innerR, outerR) {
+  const step = 360 / total;
+  const startAngle = idx * step - step/2 - 90;
+  const endAngle   = startAngle + step;
+  const toRad = a => a * Math.PI / 180;
+  const x1i = innerR * Math.cos(toRad(startAngle)), y1i = innerR * Math.sin(toRad(startAngle));
+  const x2i = innerR * Math.cos(toRad(endAngle)),   y2i = innerR * Math.sin(toRad(endAngle));
+  const x1o = outerR * Math.cos(toRad(startAngle)), y1o = outerR * Math.sin(toRad(startAngle));
+  const x2o = outerR * Math.cos(toRad(endAngle)),   y2o = outerR * Math.sin(toRad(endAngle));
+  const large = step > 180 ? 1 : 0;
+  return `M ${x1i} ${y1i} L ${x1o} ${y1o} A ${outerR} ${outerR} 0 ${large} 1 ${x2o} ${y2o} L ${x2i} ${y2i} A ${innerR} ${innerR} 0 ${large} 0 ${x1i} ${y1i} Z`;
+}
+
+let selectedIdx = null;
+let currentHarmony = 'none';
+
+function renderWheel(svgId, highlightIdxs=[], clickable=true) {
+  const svg = document.getElementById(svgId);
+  let html = '';
+  HUE12.forEach((h, i) => {
+    const path = buildSlicePath(i, 12, 50, 115);
+    const isHighlighted = highlightIdxs.includes(i);
+    const isSelected = selectedIdx === i;
+    const opacity = highlightIdxs.length===0 ? 1 : (isHighlighted||isSelected ? 1 : 0.25);
+    const stroke = isSelected ? 'white' : (isHighlighted ? '#fff' : 'none');
+    const strokeW = isSelected ? 3 : (isHighlighted ? 2 : 0);
+    const [lx,ly] = angleToXY(h.angle, 78);
+    html += `<g class="color-slice" style="opacity:${opacity}" onclick="${clickable?`selectColor(${i})`:''}">
+      <path d="${path}" fill="${h.hex}" stroke="${stroke}" stroke-width="${strokeW}"/>
+    </g>`;
+  });
+  // ラベル（探索モードのみ）
+  if(clickable) {
+    HUE12.forEach((h,i)=>{
+      const [lx,ly] = angleToXY(h.angle, 90);
+    });
+  }
+  // 中央円
+  html += `<circle cx="0" cy="0" r="48" fill="#111827" stroke="#374151" stroke-width="1"/>`;
+  if(selectedIdx !== null && clickable) {
+    html += `<text x="0" y="8" text-anchor="middle" fill="white" font-size="11" font-weight="bold">${HUE12[selectedIdx].name}</text>`;
+  }
+  svg.innerHTML = html;
+}
+
+function selectColor(i) {
+  selectedIdx = i;
+  const h = HUE12[i];
+  document.getElementById('selected-info').classList.remove('hidden');
+  document.getElementById('sel-swatch').style.background = h.hex;
+  document.getElementById('sel-name').textContent = h.name;
+  document.getElementById('sel-angle').textContent = `色相: ${h.hue}° / 12色相環 ${i+1}番`;
+  applyHarmony(currentHarmony);
+}
+
+function getHarmonyIdxs(type) {
+  if(selectedIdx===null) return [];
+  const n=12;
+  switch(type) {
+    case 'complementary': return [(selectedIdx+6)%n];
+    case 'triadic':       return [(selectedIdx+4)%n,(selectedIdx+8)%n];
+    case 'analogous':     return [(selectedIdx+1)%n,(selectedIdx+n-1)%n,(selectedIdx+2)%n,(selectedIdx+n-2)%n];
+    case 'split-complementary': return [(selectedIdx+5)%n,(selectedIdx+7)%n];
+    case 'tetradic':      return [(selectedIdx+3)%n,(selectedIdx+6)%n,(selectedIdx+9)%n];
+    default:              return [];
+  }
+}
+
+const HARMONY_LABELS = {
+  complementary: '補色 — 色相環の正反対の色。最大コントラストを生み出します',
+  triadic: '三角配色 — 正三角形の3色。活発でバランスの取れた配色',
+  analogous: '類似色 — 隣接する色。調和感があり統一感のあるデザインに最適',
+  'split-complementary': 'スプリット補色 — 補色の両隣。補色よりソフトで豊かな表現',
+  tetradic: '四角配色（テトラード）— 正方形の4色。豊富な配色表現が可能',
+  none: '',
+};
+
+function setHarmony(type) {
+  currentHarmony = type;
+  document.querySelectorAll('.harmony-btn').forEach(b=>{
+    b.classList.remove('bg-pink-700','text-white');
+    b.classList.add('bg-gray-800','text-gray-300');
+  });
+  event.target.classList.add('bg-pink-700','text-white');
+  event.target.classList.remove('bg-gray-800','text-gray-300');
+  applyHarmony(type);
+}
+
+function applyHarmony(type) {
+  const idxs = getHarmonyIdxs(type);
+  const allIdxs = selectedIdx!==null ? [selectedIdx,...idxs] : [];
+  renderWheel('wheel-svg', type==='none'?[]:[selectedIdx,...idxs]);
+
+  const palette = document.getElementById('harmony-palette');
+  if(type!=='none' && selectedIdx!==null) {
+    palette.classList.remove('hidden');
+    document.getElementById('harmony-label').textContent = HARMONY_LABELS[type];
+    document.getElementById('palette-swatches').innerHTML = [selectedIdx,...idxs].map(i=>`
+      <div class="text-center">
+        <div class="w-12 h-12 rounded-full mx-auto border-2 border-gray-600" style="background:${HUE12[i].hex}"></div>
+        <p class="text-xs mt-1 text-gray-300">${HUE12[i].name}</p>
+      </div>
+    `).join('');
+  } else {
+    palette.classList.add('hidden');
+    renderWheel('wheel-svg', []);
+  }
+}
+
+function switchTab(tab) {
+  const isExplore = tab==='explore';
+  document.getElementById('pane-explore').classList.toggle('hidden', !isExplore);
+  document.getElementById('pane-quiz').classList.toggle('hidden', isExplore);
+  document.getElementById('tab-explore').className = `flex-1 py-2 rounded-lg font-medium text-sm transition-colors ${isExplore?'bg-pink-600 text-white':'bg-gray-800 text-gray-400'}`;
+  document.getElementById('tab-quiz').className = `flex-1 py-2 rounded-lg font-medium text-sm transition-colors ${!isExplore?'bg-pink-600 text-white':'bg-gray-800 text-gray-400'}`;
+  document.getElementById('tab-explore').setAttribute('aria-selected', isExplore);
+  document.getElementById('tab-quiz').setAttribute('aria-selected', !isExplore);
+}
+
+// ============================================================
+// クイズデータ
+// ============================================================
+function colorSwatch(hex, name) {
+  return `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${hex};vertical-align:middle;margin-right:4px;border:1px solid #fff"></span>${name}`;
+}
+
+const QUIZ_Q = [
+  { q:'赤の補色は？', hl:[0], answer:0,
+    opts:['緑（6番）','青（9番）','黄（5番）','紫（11番）'], ans_idx:0,
+    exp:'赤（0番）の補色は色相環の反対、緑（6番）です。補色は最大コントラストを生み出し、互いを引き立て合います（イッテン, 1961）。' },
+  { q:'青の補色は？', hl:[8], answer:0,
+    opts:['橙（3番）','赤（1番）','黄（5番）','紫（11番）'], ans_idx:0,
+    exp:'青（8番）の補色は橙（2番）です。青橙は感情的にも対照的な色で、多くのハリウッド映画ポスターで使われます。' },
+  { q:'黄の三角配色に含まれる色は？（2択）', hl:[4], answer:2,
+    opts:['赤と橙','橙と緑','赤紫と青紫','青と緑'], ans_idx:2,
+    exp:'黄（4番）の三角配色は4番から±4＝0番（赤）と8番（青）ではなく、±4＝0番(赤)と8番(青)です。実際には色相環を3等分した位置（赤紫・青）が三角形の頂点になります。' },
+  { q:'類似色として最も適切な組み合わせは？', hl:[0], answer:0,
+    opts:['赤・赤橙・赤紫','赤・緑・青','赤・黄・青','赤・紫・橙'], ans_idx:0,
+    exp:'類似色とは色相環上で隣り合う色です。赤・赤橙・赤紫は赤を中心とした類似色で、暖かみのある統一感のある配色になります。' },
+  { q:'スプリット補色で「青紫」を選んだとき、使用する色は？', hl:[9], answer:1,
+    opts:['黄橙と黄（隣接2色）','黄と黄緑（補色の両隣）','橙と赤橙','緑と青緑'], ans_idx:1,
+    exp:'青紫（9番）の補色は黄橙（3番）です。スプリット補色はその補色の両隣＝黄（4番）と橙（2番）ではなく黄（4番）と黄緑（5番）を使います。補色よりも柔らかいコントラストが生まれます。' },
+  { q:'色相環で「橙」の対角（補色）は？', hl:[2], answer:0,
+    opts:['青（9番）','赤（1番）','緑（7番）','紫（11番）'], ans_idx:0,
+    exp:'橙（2番）の補色は色相環の反対＝青（8番）です。青橙の配色は非常にコントラストが高く、スポーツブランドなどで多用されます。' },
+  { q:'「赤・黄・青」の配色は何と呼ばれる？', hl:[0,4,8], answer:1,
+    opts:['補色配色','三角配色（三原色）','類似色配色','四角配色'], ans_idx:1,
+    exp:'赤・黄・青は色相環上で正三角形を形成する三角配色です。これらはイッテンが定義した一次色（三原色）であり、最も強い三角配色の例です。' },
+  { q:'「赤・橙・黄橙」のような配色の特徴は？', hl:[0,2,3], answer:2,
+    opts:['強いコントラストで目立つ','補色関係で活力がある','調和感があり統一感がある','四季の変化を表現'],  ans_idx:2,
+    exp:'隣り合う色（類似色）の配色は調和感と統一感を生み出します。暖色の類似色は温もりや活力を表現し、ブランドイメージの構築に効果的です。' },
+  { q:'四角配色（テトラード）の特徴は？', hl:[0,3,6,9], answer:0,
+    opts:['4色で豊富な表現が可能だがバランスが難しい','2色だけで強いコントラスト','隣接色で統一感','明度差のみを利用'], ans_idx:0,
+    exp:'四角配色は正方形の頂点4色を使います。色数が多く豊富な表現が可能ですが、バランスを取るのが難しいため、1色を主役に他3色を補助的に使うのがコツです（イッテン）。' },
+  { q:'イッテンの色彩調和理論の根拠となる考え方は？', hl:[], answer:1,
+    opts:['文化的慣習と流行','色相環上の幾何学的関係性','人間の心理的好み','光の波長の特性'], ans_idx:1,
+    exp:'ヨハネス・イッテン（1888-1967）の色彩調和理論は、色相環上の幾何学的関係（正三角形・正方形・正反対など）に基づいています。バウハウスで教え、現代デザイン教育の基礎となりました（「色彩論」1961）。' },
+];
+
+let qzIdx=0, qzScore=0, qzAnswers=[];
+
+function renderQuizWheel(hlIdxs=[]) {
+  const svg = document.getElementById('quiz-wheel');
+  let html = '';
+  HUE12.forEach((h,i)=>{
+    const path = buildSlicePath(i,12,50,110);
+    const op = hlIdxs.length===0?1:(hlIdxs.includes(i)?1:0.2);
+    html += `<path d="${path}" fill="${h.hex}" opacity="${op}"/>`;
+  });
+  html += `<circle cx="0" cy="0" r="48" fill="#111827" stroke="#374151" stroke-width="1"/>`;
+  // 番号表示
+  HUE12.forEach((h,i)=>{
+    const [lx,ly] = angleToXY(h.angle, 80);
+    html += `<text x="${lx.toFixed(1)}" y="${(ly+4).toFixed(1)}" text-anchor="middle" fill="white" font-size="9" opacity="0.6">${i+1}</text>`;
+  });
+  svg.innerHTML = html;
+}
+
+function startQuiz() {
+  qzIdx=0; qzScore=0; qzAnswers=[];
+  document.getElementById('quiz-start').classList.add('hidden');
+  document.getElementById('quiz-result').classList.add('hidden');
+  document.getElementById('quiz-active').classList.remove('hidden');
+  renderQz();
+}
+
+function renderQz() {
+  const q = QUIZ_Q[qzIdx];
+  document.getElementById('qz-num').textContent = qzIdx+1;
+  document.getElementById('qz-score').textContent = qzScore;
+  document.getElementById('qz-text').textContent = q.q;
+  document.getElementById('qz-exp').classList.add('hidden');
+  document.getElementById('qz-next').classList.add('hidden');
+  renderQuizWheel(q.hl||[]);
+
+  document.getElementById('qz-dots').innerHTML = QUIZ_Q.map((_,i)=>{
+    let c='bg-gray-600';
+    if(i<qzIdx) c=qzAnswers[i]===QUIZ_Q[i].ans_idx?'bg-green-500':'bg-red-500';
+    else if(i===qzIdx) c='bg-pink-400';
+    return `<div class="w-2 h-2 rounded-full ${c}"></div>`;
+  }).join('');
+
+  document.getElementById('qz-options').innerHTML = q.opts.map((o,i)=>`
+    <button class="option-btn bg-gray-800 hover:bg-gray-700 border-2 border-gray-700 text-gray-100 text-sm font-medium py-3 px-3 rounded-xl transition-colors"
+      onclick="pickQz(${i})" aria-label="${o}を選択">${o}</button>
+  `).join('');
+}
+
+function pickQz(sel) {
+  const q = QUIZ_Q[qzIdx];
+  qzAnswers.push(sel);
+  document.querySelectorAll('#qz-options .option-btn').forEach((b,i)=>{
+    b.disabled=true;
+    if(i===q.ans_idx) b.classList.add('correct');
+    else if(i===sel&&sel!==q.ans_idx) b.classList.add('wrong');
+  });
+  if(sel===q.ans_idx){ qzScore++; document.getElementById('qz-score').textContent=qzScore; }
+  document.getElementById('qz-verdict').textContent = sel===q.ans_idx ? '✅ 正解！' : `❌ 不正解`;
+  document.getElementById('qz-verdict').className=`font-bold mb-1 text-sm ${sel===q.ans_idx?'text-green-400':'text-red-400'}`;
+  document.getElementById('qz-detail').textContent = q.exp;
+  document.getElementById('qz-exp').classList.remove('hidden');
+  document.getElementById('qz-next').textContent = qzIdx<QUIZ_Q.length-1 ? '次へ →' : '結果を見る';
+  document.getElementById('qz-next').classList.remove('hidden');
+}
+
+function nextQz() {
+  qzIdx++;
+  if(qzIdx>=QUIZ_Q.length) showQzResult();
+  else renderQz();
+}
+
+function showQzResult() {
+  document.getElementById('quiz-active').classList.add('hidden');
+  document.getElementById('quiz-result').classList.remove('hidden');
+  document.getElementById('qz-final').textContent=qzScore;
+  document.getElementById('qz-bar').style.width=`${qzScore*10}%`;
+  const msgs=['色彩理論、学びなおしてみよう！','基礎はOK！','色彩のセンスがあります','かなり詳しい！','完璧！色彩マスターです！'];
+  document.getElementById('qz-msg').textContent=msgs[qzScore<4?0:qzScore<6?1:qzScore<8?2:qzScore<10?3:4];
+  const prev=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
+  const best=Math.max(qzScore,prev.best||0);
+  localStorage.setItem(STORAGE_KEY,JSON.stringify({best,last:qzScore,date:new Date().toLocaleDateString('ja-JP'),perfect:best===10}));
+}
+
+function restartQuiz() {
+  document.getElementById('quiz-result').classList.add('hidden');
+  document.getElementById('quiz-start').classList.remove('hidden');
+}
+
+// 初期化
+window.addEventListener('load',()=>{
+  renderWheel('wheel-svg',[]);
+  // 過去成績
+  const s=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
+  if(s.last!==undefined){ document.getElementById('quiz-record').classList.remove('hidden'); document.getElementById('quiz-best').textContent=`最高 ${s.best}/10点${s.perfect?' 🏆':''}`; }
+  // デフォルトで赤を選択
+  selectedIdx=0;
+  selectColor(0);
+});
+</script>
+</body>
+</html>
